@@ -1,0 +1,56 @@
+name: MisMatch mobile smoke test
+on:
+  push:
+    branches: [qa/mismatch-mobile-v1]
+permissions: {}
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check the live game at phone and desktop sizes
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          node <<'JS'
+          const {chromium}=require('playwright-core'), assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',headless:true});
+            try{
+              for(const [width,height] of [[390,844],[360,640],[412,915],[1366,850]]){
+                const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<500,reducedMotion:'reduce'});
+                const errors=[];
+                page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+                page.on('response',r=>{if (r.status()>=400)errors.push(r.url())});
+                page.setDefaultTimeout(6500);
+                const resp=await page.goto('https://belovida.github.io/mismatch/',{waitUntil:'networkidle'});
+                console.log('HTTP',resp.status(),width,await page.title());
+                assert.equal(resp.status(),200);
+                async function shot(name){
+                  const e=page.locator('.screen');
+                  const metrics=await e.evaluate(a=>[a.clientWidth,a.clientHeight,a.scrollWidth,a.scrollHeight]);
+                  console.log('Layout',name,metrics);
+                  if(width===390||width===360&&name==='intro'){
+                    const data=(await page.locator('#game').screenshot({type:'jpeg',quality:64})).toString('base64');
+                    for(let i=0;i<data.length;i+=6400)console.log('SHOT'+width+name+' '+data.slice(i,i+6400));
+                  }
+                }
+                const click=a=>page.locator('[data-action="'+a+'"]').tap();
+                await page.locator('.players').waitFor();
+                await shot('intro');
+                if(width===360)await click('player1');
+                await click('go');
+                await shot('deck');
+                const card=await page.locator('.top').boundingBox();
+                await page.mouse.move(card.x+card.width*.28,card.y+card.height*.52);
+                await page.mouse.down();await page.mouse.move(card.x+card.width*.85,card.y+card.height*.53,{steps:6});await page.mouse.up();
+                await click('reply0');await page.locator('.attachment').waitFor();await shot('chat');
+                await click('reply1');await click('reveal');await shot('result');
+                await click('retry');await click('reply1');await click('reply0');await click('reveal');
+                await click('album');await shot('album');assert.equal(await page.locator('.got').count(),2);
+                await page.reload({waitUntil:'networkidle'});await click('album');assert.equal(await page.locator('.got').count(),2);
+                console.log('PASSED',width,errors);assert.equal(errors.length,0);
+                await page.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          JS
