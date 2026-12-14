@@ -1,0 +1,49 @@
+name: Capture Purr Purr on itch.io
+on:
+  push:
+    branches: [media/purrpurr-level1-20261214]
+    paths: ['.github/workflows/capture-cat-level1.yml']
+permissions: {}
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Prepare Chrome
+        run: |
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          npm install --ignore-scripts --no-fund --no-audit playwright-core@1.55.0 @ffmpeg-installer/linux-x64@4.1.0
+          chmod +x node_modules/@ffmpeg-installer/linux-x64/ffmpeg
+          echo "$PWD/node_modules/@ffmpeg-installer/linux-x64" >> "$GITHUB_PATH"
+      - name: Inspect first level
+        run: |
+          cat > video.cjs <<'JS'
+          const {chromium}=require('playwright-core');
+          const {execFileSync}=require('node:child_process');
+          const fs=require('node:fs');
+          const url="https://html-classic.itch.zone/html/21414500/index.html?v=1797235393";
+          const fmt=process.argv[2]||"Landscape", wide=fmt==="Landscape";
+          const ff=(...args)=>execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{stdio:'inherit'});
+          function thumb(pic,id){
+           ff('-i',pic,'-vf','scale='+(wide?480:300)+':-2','-q:v','7','small.jpg');
+           const b=fs.readFileSync('small.jpg').toString('base64');
+           for(let n=0;n<b.length;n+=5000)console.log('PIC'+id+'_'+n+' '+b.slice(n,n+5000));
+          }
+          async function capture(){
+           const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--hide-scrollbars','--mute-audio','--disable-dev-shm-usage']});
+           const page=await browser.newPage({viewport:wide?{width:1280,height:720}:{width:600,height:900},deviceScaleFactor:wide?1.5:1.8,locale:'en-US',reducedMotion:'no-preference'});
+           let errors=0;
+           page.on('pageerror',e=>{if(++errors<4)console.log('Game warning',e.message.slice(0,140))});
+           const res=await page.goto(url,{waitUntil:'load',timeout:50000});
+           console.log("Source",res.status(),await page.title());
+           await page.waitForTimeout(3000);
+           console.log('Menu', (await page.locator('body').innerText()).slice(0,400));
+           await page.evaluate(()=>[...document.querySelectorAll('button')].find(e=>/^Play\s*Level/i.test(e.innerText.trim()))?.click());
+           await page.waitForTimeout(2000);
+           console.log(await page.evaluate(()=>[document.body.innerText.slice(0,550),Object.keys(window.murMur||{}),Object.keys(window.Match3||{}),window.murMur?.state?.level,document.querySelector('#board')?.outerHTML.slice(0,450),Array.from(document.querySelectorAll('button')).filter(e=>e.offsetWidth&&e.innerText.length>0).slice(0,38).map(e=>[e.id,e.innerText.slice(0,35)])]));
+           await page.screenshot({path:"example.jpg"}); thumb("example.jpg",0);
+           await browser.close();
+          }
+          capture().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node video.cjs
