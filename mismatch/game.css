@@ -21,7 +21,7 @@ header{min-height:48px;flex:none;position:relative;z-index:3}
 .bare{width:44px;height:44px}
 .primary,.outline{border-radius:40px;min-height:clamp(52px,7.4cqh,64px);padding:12px 18px;background:linear-gradient(112deg,#f31b51,#d5003e);color:white;font-size:clamp(17px,4.65cqw,20px);font-weight:750;letter-spacing:-.4px;width:100%;box-shadow:0 8px 20px #e00b4324}
 .outline{background:#fff;color:var(--ink);box-shadow:none;border:1.6px solid currentColor}
-.logo{display:flex;justify-content:center;align-items:center;font-weight:1000;font-size:clamp(26px,7.4cqw,34px);letter-spacing:-.075em;line-height:1.1;white-space:nowrap;color:var(--ink);font-family:"Arial Black",Arial,sans-serif;transform:skew(-9deg);-webkit-text-stroke:.022em currentColor}
+.logo{display:flex;justify-content:center;align-items:center;font-weight:1000;font-size:clamp(26px,7.4cqw,34px);letter-spacing:-.047em;line-height:1.1;white-space:nowrap;color:var(--ink);font-family:"Arial Black",Arial,sans-serif;transform:skew(-9deg);-webkit-text-stroke:.014em currentColor}
 .logo svg{color:var(--red);height:1em;width:1em;margin-right:.13em;transform:skew(9deg) rotate(-9deg)}
 .logo span{color:var(--red)}
 .pic{position:relative;display:block;overflow:hidden;container-type:size;background-color:#f0dee0;isolation:isolate;flex:none}
@@ -29,12 +29,12 @@ header{min-height:48px;flex:none;position:relative;z-index:3}
 .pic.full{position:absolute;inset:0}
 .avatar{width:42px;height:42px;border-radius:100%}
 .start{background:radial-gradient(ellipse at 0 44%,#ffe9ed,transparent 51%),radial-gradient(ellipse at 100% 49%,#ffe5dc,transparent 45%),linear-gradient(180deg,#fff9f6,#fff 82%);text-align:center}
-.start header{margin-bottom:clamp(4px,2cqh,20px)}
+.start header{margin-bottom:clamp(4px,2cqh,20px)}.start .logo{margin-top:clamp(0px,calc((100cqh - 194cqw) * .22),22px)}
 .start .logo{font-size:min(14cqw,7.45cqh);min-height:1.2em}
 .start .logo span{display:inline-block;animation:mis .9s both cubic-bezier(.27,1.33,.37,1)}
 .start .logo svg{animation:break .96s both}
 .slogan{font-size:clamp(16px,4.45cqw,21px);font-weight:500;letter-spacing:-.45px;color:#544550;margin-top:.5cqh}
-.who{display:flex;align-items:center;justify-content:center;gap:10px;margin:clamp(14px,4.8cqh,52px) 0 clamp(14px,2.6cqh,25px);font-size:clamp(19px,5.4cqw,25px);font-weight:800;letter-spacing:-.8px}
+.who{display:flex;align-items:center;justify-content:center;gap:10px;margin:clamp(14px,4.8cqh,52px) 0 clamp(14px,2.6cqh,25px);padding-top:clamp(0px,calc((100cqh - 190cqw) * .32),48px);font-size:clamp(19px,5.4cqw,25px);font-weight:800;letter-spacing:-.8px}
 .who:before,.who:after{content:"";width:30px;height:1.6px;background:#eacdd3}
 .players{display:flex;position:relative;justify-content:center;gap:2.6%;flex:1;max-height:69cqw;min-height:158px;margin:0 1.4%}
 .person{position:relative;width:48.7%;align-items:flex-end;justify-content:flex-start;text-align:left;transform:rotate(-4deg);border:4px solid white;border-radius:25px;box-shadow:0 10px 22px #4d122624,0 0 0 1px #56283309;transition:transform .2s,box-shadow .2s}
@@ -102,7 +102,7 @@ button.attachment{display:block;width:min(80%,36cqh);aspect-ratio:1;position:rel
 .preview svg{position:absolute;top:max(4%,env(safe-area-inset-top));right:6%}
 .result{background:#fff9f6;--g:0;padding-top:0;text-align:center}
 .outcome{position:relative;flex:1;min-height:min(86cqw,50cqh);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(12px,2.6cqh,26px);padding:calc(var(--top) + 8px) 0 0;background:linear-gradient(#ffe2e7,#fff9f6)}
-.outcome h1{display:flex;align-items:center;justify-content:center;gap:.16em;color:var(--red);font:1000 min(10.6cqw,6.4cqh)/1 Arial,sans-serif;letter-spacing:-.063em;transform:skew(-9deg);-webkit-text-stroke:.025em currentColor;animation:slam .42s both}
+.outcome h1{display:flex;align-items:center;justify-content:center;gap:.16em;color:var(--red);font:1000 min(10.6cqw,6.4cqh)/1 Arial,sans-serif;letter-spacing:-.04em;transform:skew(-9deg);-webkit-text-stroke:.014em currentColor;animation:slam .42s both}
 .outcome h1 svg{width:1em;height:1em}
 .polaroid{width:min(85cqw,43cqh);padding:7px 7px 0;border-radius:17px;background:white;box-shadow:0 7px 28px #49122021;transform:rotate(-3deg);animation:snap .42s ease-out}
 .polaroid .pic{width:100%;aspect-ratio:1;border-radius:11px}
@@ -154,3 +154,11 @@ button.attachment{display:block;width:min(80%,36cqh);aspect-ratio:1;position:rel
 #game{max-width:490px}.screen{height:100%;overflow:auto}.start{padding-top:5px}.chat{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.chat header{grid-column:1/3}.options{padding:8px 10px}.messages{padding:0 8px;min-height:0}.options button{font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.matchArt{display:flex;align-items:center;justify-content:center;position:relative;margin:clamp(18px,5cqh,52px) auto 0}
+.matchArt .pic{width:min(34cqw,18cqh);aspect-ratio:1;border:4px solid white;border-radius:50%;box-shadow:0 4px 18px #62142b1f}
+.matchArt .pic+.pic{margin-left:-5cqw}
+.matchArt .linkHeart{position:absolute;display:grid;place-items:center;bottom:4%;padding:9px;color:#fff;background:linear-gradient(135deg,#ff4165,var(--red));border-radius:50%;box-shadow:0 3px 10px #a5003929;animation:slam .42s ease both}
+.matchArt+.match{font-size:clamp(18px,5.2cqw,24px);letter-spacing:-.65px;margin-bottom:4cqh}
+.matchArt+.match svg{display:none}
+@container (height < 540px){.matchArt{display:none}.matchArt+.match{font-size:14px}}

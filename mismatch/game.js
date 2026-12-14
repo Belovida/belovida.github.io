@@ -114,13 +114,13 @@ function answers(){
 }
 function chat(){
  phase=0;let d=dates[id];
- show('chat','<header>'+btn('deck',ico('back'),'bare','Back to profiles')+portrait(id)+'<b class="contact">'+d.name+'<span class="dot"></span></b>'+volume()+'</header><div class="messages" aria-live="polite"><div class="match">'+ico('heart')+'You and '+d.name+' matched!</div>'+bubble(d.hi)+note()+'</div><div class="options"></div>');
+ show('chat','<header>'+btn('deck',ico('back'),'bare','Back to profiles')+portrait(id)+'<b class="contact">'+d.name+'<span class="dot"></span></b>'+volume()+'</header><div class="messages" aria-live="polite"><div class="matchArt">'+me(state.player,'')+portrait(id,'')+'<span class="linkHeart">'+ico('heart')+'</span></div><div class="match">'+ico('heart')+'You and '+d.name+' matched!</div>'+bubble(d.hi)+note()+'</div><div class="options"></div>');
  answers()
 }
 function reply(i){
  if(locked||phase>=2)return;
  stopVoice();tone('out');let d=dates[id],first=phase===0;
- if(first)opening=i;else ending=i;
+ if(first){opening=i;$('.matchArt')?.remove()}else ending=i;
  locked=true;$('.options').innerHTML='';append(bubble(first?d.open[i][0]:d.routes[i].say,true)+'<div class="bubble typing"><i></i><i></i><i></i></div>');
  later(690,()=>{
  $('.typing').remove();append(bubble(first?d.open[i][1]:d.routes[i].text)+(first?btn('zoom',prop(id),'attachment','Open photo'):''));
