@@ -1,0 +1,38 @@
+name: Keep verified MP4s on the media branch
+on:
+  push:
+    branches: [media/purrpurr-level1-20261214]
+    paths: ['.github/workflows/purr-downloads.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: media/purrpurr-level1-20261214
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49355883172
+          name: PurrPurr-Level1-Landscape.mp4
+          path: game-clips/
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49355883172
+          name: PurrPurr-Level1-Portrait.mp4
+          path: game-clips/
+      - name: Verify and save both previews
+        run: |
+          cd game-clips
+          echo 'adabcb8ab6435fcef063331591c8221c727db7e33f28a07b6a2d0cf32bb3f897  PurrPurr-Level1-Landscape.mp4' | sha256sum -c -
+          echo 'da733a4bed204aa930390567d39cec89b9a2dff55061eabc7ff4a3451692b505  PurrPurr-Level1-Portrait.mp4' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- PurrPurr-Level1-Landscape.mp4 PurrPurr-Level1-Portrait.mp4
+          git commit -m 'Keep Purr Purr Level 1 videos available for direct download'
+          git push origin HEAD:refs/heads/media/purrpurr-level1-20261214
