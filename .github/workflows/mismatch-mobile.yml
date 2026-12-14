@@ -22,7 +22,7 @@ jobs:
                 page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
                 page.on('response',r=>{if (r.status()>=400)errors.push(r.url())});
                 page.setDefaultTimeout(6500);
-                const resp=await page.goto('https://belovida.github.io/mismatch/?build=2',{waitUntil:'networkidle'});
+                const resp=await page.goto('https://belovida.github.io/mismatch/?build=3',{waitUntil:'networkidle'});
                 console.log('HTTP',resp.status(),width,await page.title());
                 assert.equal(resp.status(),200);
                 async function shot(name){
@@ -35,30 +35,53 @@ jobs:
                   }
                 }
                 const click=a=>page.locator('[data-action="'+a+'"]').tap();
-                await page.locator('.players').waitFor();
+                await page.locator('.lineup').waitFor();
+                assert.equal(await page.locator('.segments, .prefs, [data-action^=pref]').count(),0);
+                if(width===360){
+                  await page.evaluate(()=>localStorage.setItem('belovida.mismatch.v1',JSON.stringify({player:1,pref:2,found:{0:1,3:0,7:1,8:0,11:1},plays:5})));
+                  await page.reload({waitUntil:'networkidle'});
+                  assert.equal(await page.locator('.chip').innerText(),'3/6');
+                  await click('player0');assert.equal(await page.locator('.chip').innerText(),'2/6');
+                  await page.evaluate(()=>localStorage.clear());await page.reload({waitUntil:'networkidle'});
+                  console.log("Legacy save OK");
+                }
                 await page.waitForTimeout(1050);await shot('intro');
                 if(width===360)await click('player1');
                 await click('go');
                 await shot('deck');
+                const expected=width===360?['Leo','Miles','Jules']:['Mia','Zoey','Nina'];
+                for(const name of expected){
+                  assert.ok((await page.locator('.top h1').innerText()).startsWith(name+','));
+                  await click('pass');
+                  await page.waitForTimeout(width===390?350:80);
+                }
                 const card=await page.locator('.top').boundingBox();
                 await page.mouse.move(card.x+card.width*.28,card.y+card.height*.52);
                 await page.mouse.down();await page.mouse.move(card.x+card.width*.85,card.y+card.height*.53,{steps:6});await page.mouse.up();
-                await page.locator('.matchArt').waitFor();await page.waitForTimeout(500);await shot('match');await click('reply0');await page.locator('.attachment').waitFor();await shot('chat');
+                await page.locator('.matchArt').waitFor();await page.waitForTimeout(500);await shot('match');assert.equal(await page.locator('.voice, .wave, [data-action=voice]').count(),0);await click('reply0');await page.locator('.attachment').waitFor();await shot('chat');
                 await click('reply1');await click('reveal');await page.waitForTimeout(580);await shot('result');
                 await click('retry');await click('reply1');await click('reply0');await click('reveal');
                 await click('album');await shot('album');assert.equal(await page.locator('.got').count(),2);
                 await page.reload({waitUntil:'networkidle'});await click('album');assert.equal(await page.locator('.got').count(),2);
+                assert.equal(await page.locator('.collect').count(),6);
                 if(width===412){
-                  for(let i=2;i<12;i++){
-                    await click('collect'+i);
-                    await click('reply'+(1-i%2));
-                    await click('reply'+i%2);await click('reveal');
-                    await click('album');
-                    assert.equal(await page.locator('.got').count(),i+1);
+                  for(let p=0;p<2;p++){
+                    if(p===1){await click('start');await click('player1');await click('album');}
+                    for(let i= p===0?2:6;i<6*(p+1);i++){
+                      await click('collect'+i);
+                      const name=['Mia','Zoey','Nina','Leo','Miles','Jules'][i>>1];
+                      assert.equal(await page.locator('.contact').innerText(),name);
+                      await click('reply'+(1-i%2));await click('reply'+i%2);await click('reveal');
+                      await click('album');
+                      assert.equal(await page.locator('.got').count(),i+1-p*6);
+                    }
+                    await page.reload({waitUntil:'networkidle'});await click('album');
+                    assert.equal(await page.locator('.got').count(),6);
+                    await click('collect'+(p*6));await click('retry');
+                    assert.equal(await page.locator('.contact').innerText(),p?'Leo':'Mia');
+                    await click('deck');await click('album');
                   }
-                  await page.reload({waitUntil:'networkidle'});await click('album');
-                  assert.equal(await page.locator('.got').count(),12);
-                  console.log('All twelve saved');
+                  console.log('All twelve saved across both players');
                 }
                 console.log('PASSED',width,errors);assert.equal(errors.length,0);
                 await page.close();
