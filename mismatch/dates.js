@@ -4,7 +4,6 @@
 const dates = [
 {
  name:"Mia",age:28, bio:"I know a quiet spot by the water.", place:"Harbor Café", alt:"A seagull watching a plate of fries",
- voice:"Just so you know, the table has an amazing view. And no roof.",
  hi:"I got us a table outside.",
  open:[["Nice. Just the two of us?","So far."],["Did you order anything?","Fries. Someone’s already called dibs."]],
  routes:[
@@ -13,7 +12,7 @@ const dates = [
  ]
 },
 {
- name:"Zoey",age:26,bio:"Dog person. Very dog person.",place:"Riverside Park",alt:"A retriever holding his leash",voice:"If we see a squirrel, I need you to promise me one thing. Save yourself.",
+ name:"Zoey",age:26,bio:"Dog person. Very dog person.",place:"Riverside Park",alt:"A retriever holding his leash",
  hi:"Can I bring my dog?",
  open:[["Of course. I love dogs.","Great. He’s planned the whole afternoon."],["Does he like strangers?","Everyone except the mailman. Are you the mailman?"]],
  routes:[
@@ -22,7 +21,7 @@ const dates = [
  ]
 },
 {
- name:"Nina",age:27,bio:"I’m a very good loser.",place:"Lucky Lanes",alt:"A pink bowling ball at a neon bowling alley",voice:"My coach says I have incredible power. Direction is what we’re working on.",
+ name:"Nina",age:27,bio:"I’m a very good loser.",place:"Lucky Lanes",alt:"A pink bowling ball at a neon bowling alley",
  hi:"Bowling tonight? Loser buys dinner.",
  open:[["Deal. What’s your record?","One broken window."],["Can I have a head start?","Sure. I’ve been banned for a year. I’m rusty."]],
  routes:[
@@ -31,7 +30,7 @@ const dates = [
  ]
 },
 {
- name:"Leo",age:28,bio:"Just looking for a little adventure.",place:"Sunset Pier",alt:"A Ferris wheel lit up at dusk",voice:"I’ve got two wristbands, twenty tickets, and a totally normal fear of heights.",
+ name:"Leo",age:28,bio:"Just looking for a little adventure.",place:"Sunset Pier",alt:"A Ferris wheel lit up at dusk",
  hi:"I’m at the fair. Want a private ride?",
  open:[["You rented the whole wheel?","Technically, yes."],["How long have you been there?","Long enough to learn the organ music by heart."]],
  routes:[
@@ -40,7 +39,7 @@ const dates = [
  ]
 },
 {
- name:"Miles",age:30,bio:"I know a guy who knows a guy who makes pizza.",place:"Nonna’s Pizza",alt:"A basil pizza by a wood oven",voice:"My family owns this place. If my grandma asks if you can start tonight, just say no.",
+ name:"Miles",age:30,bio:"I know a guy who knows a guy who makes pizza.",place:"Nonna’s Pizza",alt:"A basil pizza by a wood oven",
  hi:"Good news. My grandma got us into her restaurant.",
  open:[["Table for two?","She said to come around the back."],["Should I dress up?","She’s picked out matching aprons."]],
  routes:[
@@ -49,7 +48,7 @@ const dates = [
  ]
 },
 {
- name:"Jules",age:27,bio:"One coffee. No commitments.",place:"The Cat’s Pajamas",alt:"A tiny tabby kitten between two cups of coffee",voice:"This café has a very strict rule. If a cat falls asleep on you, you’re legally furniture.",
+ name:"Jules",age:27,bio:"One coffee. No commitments.",place:"The Cat’s Pajamas",alt:"A tiny tabby kitten between two cups of coffee",
  hi:"Got us a spot at the cat café.",
  open:[["Hope you saved me a seat.","It’s currently occupied."],["I thought you were allergic.","I am. But look at this little guy."]],
  routes:[

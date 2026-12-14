@@ -13,17 +13,20 @@ const paths={
  cards:'<rect x="9" y="4" width="12" height="17" rx="3" transform="rotate(11 15 12)"/><path d="M6 5q-4 0-4 3l2 11q.5 2.5 3.5 2"/>',
  refresh:'<path d="M4 11a8 8 0 1 1 1 6M4 5v6h6"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
- play:'<path d="m7 4 13 8-13 8Z" fill="currentColor"/>',
  camera:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>'
 };
 function ico(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">'+paths[k]+'</svg>'}
-const total=dates.length*2, storageKey='belovida.mismatch.v1', reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let state={player:0,pref:2,sound:true,found:{},plays:0};
+const matches=[[0,1,2],[3,4,5]];
+const profiles=()=>matches[state.player];
+const total=matches[0].length*2, storageKey='belovida.mismatch.v1', reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state={player:0,sound:true,found:{},plays:0};
 try{Object.assign(state,JSON.parse(localStorage.getItem(storageKey)||'{}'))}catch{}
+state.player=state.player===1?1:0;
+delete state.pref;
 let saved=true, lastScene=null;
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{if(saved)notice('Progress lasts for this session only.');saved=false}}
-const count=()=>Object.keys(state.found).length, names=['Alex','Liv'];
-let currentView='',route='start',id=0,opening=0,ending=0,deck=[],phase=0,epoch=0,locked=false,fresh=false,from='start',archiveY=0,viewing=false,toastTimer,ctx,voiceOn=false;
+const count=()=>profiles().reduce((sum,i)=>sum+foundFor(i),0), names=['Alex','Liv'];
+let currentView='',route='start',id=0,opening=0,ending=0,deck=[],phase=0,epoch=0,locked=false,fresh=false,from='start',archiveY=0,viewing=false,toastTimer,ctx;
 const sheet=['coast','city','scenes'];
 function pic(file,x,y,cls,alt=''){
  return '<span class="pic '+cls+'" '+(alt?'role="img" aria-label="'+alt+'"':'aria-hidden="true"')+' style="--img:url('+sheet[file]+'.jpg);--x:'+x*50+'%;--y:'+y*50+'%"></span>'
@@ -50,23 +53,24 @@ function tone(type='tap'){
  }catch{}
 }
 function later(ms,f){let e=epoch;setTimeout(()=>{if(e===epoch)f()},reduced?0:ms)}
-function stopVoice(){if(voiceOn){window.speechSynthesis?.cancel();voiceOn=false}}
 function show(cls,html){
- epoch++;locked=false;currentView=cls;stopVoice();
+ epoch++;locked=false;currentView=cls;
  root.innerHTML='<section class="screen '+cls+'">'+html+'</section>'
 }
 function start(){
  route='start';
- show('start','<header>'+volume()+trophy()+'</header>'+logo+'<p class="slogan">Perfect matches. Terrible dates.</p><h1 class="who">Who’s swiping?</h1><div class="players" role="group" aria-label="Play as">'+names.map((n,i)=>btn('player'+i,me(i,'full')+'<span class="check">'+ico('check')+'</span><span class="label">'+n+'<small>'+(i?'26 · She/her':'27 · He/him')+'</small></span>','person','Play as '+n)).join('')+'</div><div class="prefs"><p>Show me</p><div class="segments" role="group" aria-label="Show me">'+['Women','Men','Everyone'].map((n,i)=>btn('pref'+i,n)).join('')+'</div></div>'+btn('go',ico('cards')+(state.plays?'Keep swiping':'Start swiping'),'primary'));
+ show('start','<header>'+volume()+trophy()+'</header>'+logo+'<p class="slogan">Perfect matches. Terrible dates.</p><h1 class="who">Who’s swiping?</h1><div class="players" role="group" aria-label="Play as">'+names.map((n,i)=>btn('player'+i,me(i,'full')+'<span class="check">'+ico('check')+'</span><span class="label">'+n+'<small>'+(i?'26 · She/her':'27 · He/him')+'</small></span>','person','Play as '+n)).join('')+'</div><div class="lineup" aria-live="polite"></div>'+btn('go',ico('cards')+(state.plays?'Keep swiping':'Start swiping'),'primary'));
  selection();
 }
 function selection(){
- for(let s of ['player','pref'])document.querySelectorAll('[data-action^="'+s+'"]').forEach((el,i)=>{el.classList.toggle('selected',i===state[s]);el.setAttribute('aria-pressed',String(i===state[s]))});
+ document.querySelectorAll('.person').forEach((el,i)=>{el.classList.toggle('selected',i===state.player);el.setAttribute('aria-pressed',String(i===state.player))});
+ const list=profiles(),[a,b,c]=list.map(i=>dates[i].name);
+ $('.lineup').innerHTML='<div class="faces" aria-hidden="true">'+list.map(i=>portrait(i)).join('')+'</div><p>Meet '+a+', '+b+' &amp; '+c+'</p>';
+ $('.start .chip').outerHTML=trophy();
 }
 const foundFor=i=>Number(2*i in state.found)+Number(2*i+1 in state.found);
 function begin(){
- let order=state.player?[3,0,4,1,5,2]:[0,3,1,4,2,5];
- deck=order.filter(i=>state.pref===2||Math.floor(i/3)===state.pref).sort((a,b)=>foundFor(a)-foundFor(b));
+ deck=profiles().slice().sort((a,b)=>foundFor(a)-foundFor(b));
  renderDeck();
 }
 function card(i,under=false){
@@ -74,7 +78,7 @@ function card(i,under=false){
 }
 function renderDeck(){
  id=deck[0];route='deck';
- show('deck','<header>'+btn('start',me(),'mini','Change player or preferences')+logo+trophy()+'</header><div class="stack">'+card(deck[1],true)+card(id)+'</div><div class="actions">'+btn('pass',ico('close'),'no','Pass')+btn('like',ico('heart'),'yes','Like '+dates[id].name)+'</div><div class="hint">'+(foundFor(id)?foundFor(id)+' of 2 endings found with '+dates[id].name:'Swipe right to match or left to pass')+'</div>');
+ show('deck','<header>'+btn('start',me(),'mini','Change player')+logo+trophy()+'</header><div class="stack">'+card(deck[1],true)+card(id)+'</div><div class="actions">'+btn('pass',ico('close'),'no','Pass')+btn('like',ico('heart'),'yes','Like '+dates[id].name)+'</div><div class="hint">'+(foundFor(id)?foundFor(id)+' of 2 endings found with '+dates[id].name:'Swipe right to match or left to pass')+'</div>');
  bindSwipe()
 }
 function advance(){if(deck[0]===id)deck.push(deck.shift());renderDeck()}
@@ -94,32 +98,20 @@ function bindSwipe(){
  el.onpointerup=e=>{if(e.isPrimary)finish(false)};el.onpointercancel=el.onlostpointercapture=()=>finish(true);
 }
 function bubble(s,mine=false){return '<div class="bubble'+(mine?' mine':'')+'">'+s+'</div>'}
-function note(){
- return btn('voice',ico('play')+'<span class="wave">'+[7,12,18,10,21,25,14,10,16,9,21,25,15,6,10,17,12,6,14,19,9,6].map(h=>'<i style="height:'+h+'px"></i>').join('')+'</span><small>Voice note</small>','voice','Play voice note and show transcript')
-}
-function playVoice(el){
- let d=dates[id],synth=window.speechSynthesis;
- if(!$('.transcript'))el.insertAdjacentHTML('afterend','<div class="bubble transcript">'+d.voice+'</div>');
- if(!synth||!window.SpeechSynthesisUtterance||!state.sound){if(!state.sound)notice('Sound is off. Transcript shown.');return}
- stopVoice();let msg=new SpeechSynthesisUtterance(d.voice);msg.lang='en-US';
- let voices=synth.getVoices().filter(v=>v.lang.startsWith('en'));
- let suited=voices.find(v=>(id<3?/samantha|zira|victoria|susan|karen|female/i:/david|alex|daniel|mark|fred|guy/i).test(v.name));
- if(suited||voices.length)msg.voice=suited||voices[id%voices.length];
- msg.pitch=id<3?1.1:.92;msg.rate=1.03;voiceOn=true;msg.onend=msg.onerror=()=>voiceOn=false;synth.speak(msg)
-}
 function append(html){let box=$('.messages');box.insertAdjacentHTML('beforeend',html);box.scrollTop=box.scrollHeight}
 function answers(){
  let d=dates[id],choices=phase===0?d.open.map(o=>o[0]):d.routes.map(r=>r.say);
  $('.options').innerHTML=phase===2?btn('reveal',ico('camera')+'See what happened','primary'):choices.map((c,i)=>btn('reply'+i,c,i?'outline':'primary')).join('');
 }
 function chat(){
+ if(!profiles().includes(id))return begin();
  phase=0;let d=dates[id];
- show('chat','<header>'+btn('deck',ico('back'),'bare','Back to profiles')+portrait(id)+'<b class="contact">'+d.name+'<span class="dot"></span></b>'+volume()+'</header><div class="messages" aria-live="polite"><div class="matchArt">'+me(state.player,'')+portrait(id,'')+'<span class="linkHeart">'+ico('heart')+'</span></div><div class="match">'+ico('heart')+'You and '+d.name+' matched!</div>'+bubble(d.hi)+note()+'</div><div class="options"></div>');
+ show('chat','<header>'+btn('deck',ico('back'),'bare','Back to profiles')+portrait(id)+'<b class="contact">'+d.name+'<span class="dot"></span></b>'+volume()+'</header><div class="messages" aria-live="polite"><div class="matchArt">'+me(state.player,'')+portrait(id,'')+'<span class="linkHeart">'+ico('heart')+'</span></div><div class="match">'+ico('heart')+'You and '+d.name+' matched!</div>'+bubble(d.hi)+'</div><div class="options"></div>');
  answers()
 }
 function reply(i){
  if(locked||phase>=2)return;
- stopVoice();tone('out');let d=dates[id],first=phase===0;
+ tone('out');let d=dates[id],first=phase===0;
  if(first){opening=i;$('.matchArt')?.remove()}else ending=i;
  locked=true;$('.options').innerHTML='';append(bubble(first?d.open[i][0]:d.routes[i].say,true)+'<div class="bubble typing"><i></i><i></i><i></i></div>');
  later(690,()=>{
@@ -136,36 +128,36 @@ function reveal(){
 function result(){
  const d=dates[id],r=d.routes[ending],complete=count()===total;
  let tag=viewing?'Collected':fresh?'New ending':'Seen before';
- show('result','<div class="outcome"><h1>DATE FAILED'+ico('broken')+'</h1><div class="polaroid">'+portrait(id,'',ending+1)+'<div class="row">'+r.title+'<span class="tag">'+ico('album')+tag+'</span></div></div></div><div class="punch"><h2>'+r.end[opening]+'</h2><p>'+r.tail+'</p></div><div class="ctas">'+btn(viewing?'returnAlbum':complete&&fresh?'album':'next',viewing?'Back to Hall of Shame':complete&&fresh?'All 12 found! View album':'Keep swiping','primary')+'<div class="row">'+btn('retry',ico('refresh')+'Try again','link')+(viewing||complete&&fresh?btn('next',ico('cards')+'Swipe','link'):trophy())+'</div></div>')
+ show('result','<div class="outcome"><h1>DATE FAILED'+ico('broken')+'</h1><div class="polaroid">'+portrait(id,'',ending+1)+'<div class="row">'+r.title+'<span class="tag">'+ico('album')+tag+'</span></div></div></div><div class="punch"><h2>'+r.end[opening]+'</h2><p>'+r.tail+'</p></div><div class="ctas">'+btn(viewing?'returnAlbum':complete&&fresh?'album':'next',viewing?'Back to Hall of Shame':complete&&fresh?'All 6 found! View album':'Keep swiping','primary')+'<div class="row">'+btn('retry',ico('refresh')+'Try again','link')+(viewing||complete&&fresh?btn('next',ico('cards')+'Swipe','link'):trophy())+'</div></div>')
 }
 function album(restore=false){
  if(!restore){from=currentView;archiveY=0;lastScene={id,opening,ending,fresh,viewing}}
- let c=count(),s='<header>'+btn('leaveAlbum',ico('back'),'round','Back')+'<h1>Hall of Shame</h1><b>'+c+'/'+total+'</b></header><div class="progress">'+Array.from({length:total},(_,k)=>'<i class="'+(k<c?'got':'')+'"></i>').join('')+'</div><p>'+(c===total?'Forever single! Every disaster collected.':'Tap a locked photo to try that date.')+'</p>';
- dates.forEach((d,i)=>{s+='<h2>'+portrait(i)+d.name+'<span>'+foundFor(i)+' / 2</span></h2><div class="pair">';
+ let c=count(),s='<header>'+btn('leaveAlbum',ico('back'),'round','Back')+'<h1>Hall of Shame</h1><b>'+c+'/'+total+'</b></header><div class="progress">'+Array.from({length:total},(_,k)=>'<i class="'+(k<c?'got':'')+'"></i>').join('')+'</div><p>'+names[state.player]+'’s dates · '+(c===total?'All six endings found!':'Tap a lock to play.')+'</p>';
+ profiles().forEach(i=>{const d=dates[i];s+='<h2>'+portrait(i)+d.name+'<span>'+foundFor(i)+' / 2</span></h2><div class="pair">';
  d.routes.forEach((r,j)=>{let key=i*2+j,got=key in state.found;
  s+=btn('collect'+key,(got?portrait(i,'',j+1):'<span class="lock">'+ico('lock')+'</span>')+'<span class="caption">'+(got?r.title:'Try this date')+'</span>','collect',got?r.title:'Play '+d.name+'’s date')});
  s+='</div>'});
- show('album',s+btn('go','Keep swiping','primary'));$('.album').scrollTop=archiveY
+ show('album',s+btn('go','Keep swiping','primary')+btn('start','Change player','link'));$('.album').scrollTop=archiveY
 }
 function collect(key){
+ if(!Number.isInteger(key)||!profiles().includes(key>>1))return;
  archiveY=$('.album').scrollTop;id=key>>1;ending=key%2;
  if(key in state.found){viewing=true;opening=state.found[key];fresh=false;result()}
  else{prepareReplay();chat()}
 }
 function prepareReplay(){
- if(deck.length===0)deck=(state.pref===0?[0,1,2]:state.pref===1?[3,4,5]:[0,3,1,4,2,5]);
+ if(!deck.length)deck=profiles().slice();
  if(deck.includes(id))deck=[id,...deck.filter(k=>k!==id)]
 }
 root.addEventListener('click',e=>{
  let el=e.target.closest('button');if(!el||!root.contains(el))return;let a=el.dataset.action;
  if(locked&&a!=='deck'&&a!=='volume')return;
- if(a==='volume'){state.sound=!state.sound;if(!state.sound)stopVoice();save();el.outerHTML=volume();tone();return}
+ if(a==='volume'){state.sound=!state.sound;save();el.outerHTML=volume();tone();return}
  if(a==='like'||a==='pass')return swipe(a==='like');
  if(a.startsWith('reply'))return reply(Number(a.slice(-1)));
- if(a==='voice')return playVoice(el);
  if(a==='reveal')return reveal();
  tone();
- if(a.startsWith('player')||a.startsWith('pref')){let key=a.slice(0,-1);state[key]=Number(a.slice(-1));deck=[];selection();save();return}
+ if(a==='player0'||a==='player1'){state.player=Number(a.at(-1));deck=[];selection();save();return}
  if(a.startsWith('collect'))return collect(Number(a.slice(7)));
  switch(a){
  case 'start':start();break;
