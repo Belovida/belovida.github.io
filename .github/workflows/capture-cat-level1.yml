@@ -35,20 +35,17 @@ jobs:
           }
           async function capture(){
            const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--hide-scrollbars','--mute-audio','--disable-dev-shm-usage']});
-           const page=await browser.newPage({viewport:wide?{width:1280,height:720}:{width:600,height:900},deviceScaleFactor:wide?1.5:1.8,locale:'en-US',reducedMotion:'no-preference'});
-           let errors=0;
+           const makePage=()=>browser.newPage({viewport:wide?{width:1280,height:720}:{width:600,height:900},deviceScaleFactor:wide?1.5:1.8,locale:'en-US',reducedMotion:'no-preference'});
+           let page=await makePage(),errors=0;
            page.on('pageerror',e=>{if(++errors<4)console.log('Game warning',e.message.slice(0,140))});
            const res=await page.goto(url,{waitUntil:'load',timeout:50000});
            console.log("Source",res.status(),await page.title());
            if(!res.ok())throw Error("Source unavailable");
-           const c=await page.context().newCDPSession(page);
+           let c;
            const out='PurrPurr-Level1-'+fmt+'.mp4';
            const body=await res.body();
-           await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body}));
-           await page.clock.install({time:new Date('2026-12-14T14:00:00Z')});
-           await page.clock.pauseAt(new Date('2026-12-14T14:00:04Z'));
            let count=0, attempts=0, wins=0, special=0, moves=0,best=0;
-           const N=570;
+           const N=555;
            async function shot(){
              const path='shots/'+String(count).padStart(4,'0')+'.jpg';
              let pic=await c.send('Page.captureScreenshot',{format:'jpeg',quality:95,fromSurface:true,optimizeForSpeed:true});
@@ -56,7 +53,14 @@ jobs:
              count++;
            }
            for(let trial=0;trial<18&&count<N;trial++){
-             await page.evaluate(()=>localStorage.clear());
+             await page.context().close();
+             page=await makePage();
+             c=await page.context().newCDPSession(page);
+             page.on('pageerror',e=>{if(++errors<4)console.log('Game warning',e.message.slice(0,140))});
+           await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body}));
+           await page.clock.install({time:new Date('2026-12-14T14:00:00Z')});
+           await page.clock.pauseAt(new Date('2026-12-14T14:00:04Z'));
+          
              await page.goto(url,{waitUntil:'load',timeout:50000});
              await page.clock.runFor(3300);
              await page.evaluate(()=>[...document.querySelectorAll('button')].find(e=>/^Play\s*Level/i.test(e.innerText.trim()))?.click());
@@ -92,7 +96,7 @@ jobs:
                return pickMove();
              });
              if(!first)continue;
-             if(first.rank<25&&trial<5)continue;
+             if(first.rank<25&&trial<8)continue;
              attempts++;
              console.log("Take",attempts,first);
              let next=6,last=0,sel=null,finish=null,pending=null;
@@ -123,7 +127,7 @@ jobs:
                  }else{
                    pending={score,left,sel};moves++;
                    await page.evaluate(i=>document.querySelector('#board [data-index="'+i+'"]').click(),sel);
-                   sel=null;next=f+37;
+                   sel=null;next=f+41;
                  }
                }
                await shot();
