@@ -17,12 +17,12 @@ jobs:
             const browser=await chromium.launch({channel:'chrome',headless:true});
             try{
               for(const [width,height] of [[390,844],[360,640],[412,915],[1366,850]]){
-                const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<500,reducedMotion:width===390?'no-preference':'reduce'});
+                const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<500,reducedMotion:'reduce'});
                 const errors=[];
                 page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
                 page.on('response',r=>{if (r.status()>=400)errors.push(r.url())});
                 page.setDefaultTimeout(6500);
-                const resp=await page.goto('https://belovida.github.io/mismatch/?build=5',{waitUntil:'networkidle'});
+                const resp=await page.goto('https://belovida.github.io/mismatch/?build=5.1',{waitUntil:'networkidle'});
                 console.log('HTTP',resp.status(),width,await page.title());
                 assert.equal(resp.status(),200);
                 async function shot(name){
@@ -34,14 +34,14 @@ jobs:
                     for(let i=0;i<data.length;i+=6400)console.log('SHOT'+width+name+' '+data.slice(i,i+6400));
                   }
                 }
-                const click=a=>page.locator('[data-action="'+a+'"]').tap();
+                const click=a=>page.locator('[data-action="'+a+'"]').first().tap();
                 await page.locator('.studio').waitFor();
                 await shot('intro');
                 await click('face3');await click('hair1');await click('beard1');
                 const chosen=await page.locator('#look .pic').getAttribute('style');
                 await page.reload({waitUntil:'networkidle'});
                 assert.equal(await page.locator('#look .pic').getAttribute('style'),chosen);
-                const map={"Mia":[0,"Yo 0"],"Zoey":[2,"Yo 0"],"Nina":[1,null],"Sasha":[0,"Yo 0"],"Yuna":[2,"Yo 0"],"Carmen":[1,"Yo 0"],"Lena":[0,null],"Luna":[2,"Yo 0"],"Sana":[1,"Yo 0"],"Piper":[0,"Yo 0"],"Kate":[0,null],"Summer":[1,"Yo 0"],"Nia":[0,"Yo 0"],"Willa":[2,"Yo 0"],"Brie":[1,null],"Gemma":[0,"Yo 0"],"Hope":[2,"Yo 0"],"Vivien":[1,"Yo 0"],"Fleur":[0,null],"Clea":[2,"Yo 0"]};
+                const map={"Mia":[0,"Hey"],"Zoey":[2,"Hey"],"Nina":[1,"Nice pic"],"Sasha":[0,"Hey"],"Yuna":[2,"Hey"],"Carmen":[1,"Hey"],"Lena":[0,"Hello there"],"Luna":[2,"Hey"],"Sana":[1,"Hey"],"Piper":[0,"Hey"],"Kate":[0,"Nice pic"],"Summer":[1,"Hey"],"Nia":[0,"Hey"],"Willa":[2,"Hey"],"Brie":[1,"Are you around?"],"Gemma":[0,"Hey"],"Hope":[2,"Hey"],"Vivien":[1,"Hey"],"Fleur":[0,"Good morning"],"Clea":[2,"Hey"]};
                 await click('inbox');await page.locator('.empty').waitFor();
                 await page.locator('.tabs [data-action=go]').tap();await page.waitForTimeout(340);await shot('deck');
                 const seen=new Set(),hits=[];
@@ -52,7 +52,7 @@ jobs:
                   await click('like');
                   await page.waitForFunction(last=>document.querySelector('.paired')||document.querySelector('.top h1')?.innerText!==last,before);
                   if(await page.locator('.paired').count()){
-                    if(!hits.length){await page.waitForTimeout(500);await shot('paired')}
+                    if(!hits.length){await page.waitForTimeout(500);await shot('paired');assert.equal(await page.locator('#notice.show').count(),0)}
                     const a=await page.locator('.paired [data-action^=open]').getAttribute('data-action');
                     hits.push([a,before.split(',')[0]]);await click('go');
                     if(width!==412 && hits.length===(width===390?5:1))break;
