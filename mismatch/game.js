@@ -89,6 +89,7 @@ function tone(type='tap'){
 }
 function later(ms,f){let e=epoch;setTimeout(()=>{if(e===epoch)f()},reduced?0:ms)}
 function show(cls,html){
+ if($('#notice').textContent==='No match'){$('#notice').className='';$('#notice').textContent=''}
  epoch++;locked=false;currentView=cls;
  root.innerHTML='<section class="screen '+cls+'">'+html+'</section>'
 }
