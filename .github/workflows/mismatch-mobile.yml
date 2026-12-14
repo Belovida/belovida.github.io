@@ -22,7 +22,7 @@ jobs:
                 page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
                 page.on('response',r=>{if (r.status()>=400)errors.push(r.url())});
                 page.setDefaultTimeout(6500);
-                const resp=await page.goto('https://belovida.github.io/mismatch/?build=4',{waitUntil:'networkidle'});
+                const resp=await page.goto('https://belovida.github.io/mismatch/?build=5',{waitUntil:'networkidle'});
                 console.log('HTTP',resp.status(),width,await page.title());
                 assert.equal(resp.status(),200);
                 async function shot(name){
@@ -41,39 +41,49 @@ jobs:
                 const chosen=await page.locator('#look .pic').getAttribute('style');
                 await page.reload({waitUntil:'networkidle'});
                 assert.equal(await page.locator('#look .pic').getAttribute('style'),chosen);
-                await click('album');assert.equal(await page.locator('.collect').count(),0);await click('leaveAlbum');
-                await click('go');await page.waitForTimeout(420);await shot('deck');
-                const names=new Set();let count=0;
+                const map={"Mia":[0,"Yo 0"],"Zoey":[2,"Yo 0"],"Nina":[1,null],"Sasha":[0,"Yo 0"],"Yuna":[2,"Yo 0"],"Carmen":[1,"Yo 0"],"Lena":[0,null],"Luna":[2,"Yo 0"],"Sana":[1,"Yo 0"],"Piper":[0,"Yo 0"],"Kate":[0,null],"Summer":[1,"Yo 0"],"Nia":[0,"Yo 0"],"Willa":[2,"Yo 0"],"Brie":[1,null],"Gemma":[0,"Yo 0"],"Hope":[2,"Yo 0"],"Vivien":[1,"Yo 0"],"Fleur":[0,null],"Clea":[2,"Yo 0"]};
+                await click('inbox');await page.locator('.empty').waitFor();
+                await page.locator('.tabs [data-action=go]').tap();await page.waitForTimeout(340);await shot('deck');
+                const seen=new Set(),hits=[];
                 for(let n=0;n<200;n++){
-                  const name=await page.locator('.top h1').innerText();assert.ok(!names.has(name));names.add(name);
-                  if(n===0){
-                    const card=await page.locator('.top').boundingBox();
-                    await page.mouse.move(card.x+card.width*.23,card.y+card.height*.52);
-                    await page.mouse.down();await page.mouse.move(card.x+card.width*.8,card.y+card.height*.53,{steps:6});await page.mouse.up();
-                  }else await click('like');
-                  await page.waitForFunction(last=>document.querySelector('.matchArt')||document.querySelector('.top h1')?.innerText!==last,name);
-                  if(await page.locator('.matchArt').count()){
-                    if(!count){
-                      await page.waitForTimeout(600);await shot('match');
-                      assert.equal(await page.locator('.matchArt .pic').first().getAttribute('style'),chosen);
-                    }
-                    count++;
-                    for(let j=0;j<2;j++){
-                      await click('reply'+j);
-                      await page.locator('.attachment, .invitation').waitFor();
-                      if(j===0&&count===1)await shot('chat');
-                      await click('reply'+j);await click('reveal');
-                      if(!j&&count===1){await page.waitForTimeout(620);await shot('result')}
-                      await click(j===0?'retry':'next')
-                    }
-                    if(width!==412)break;
+                  const before=await page.locator('.top h1').innerText();
+                  assert.ok(!seen.has(before));seen.add(before);
+                  assert.ok(!(await page.locator('.deck').innerText()).includes('200'));
+                  await click('like');
+                  await page.waitForFunction(last=>document.querySelector('.paired')||document.querySelector('.top h1')?.innerText!==last,before);
+                  if(await page.locator('.paired').count()){
+                    if(!hits.length){await page.waitForTimeout(500);await shot('paired')}
+                    const a=await page.locator('.paired [data-action^=open]').getAttribute('data-action');
+                    hits.push([a,before.split(',')[0]]);await click('go');
+                    if(width!==412 && hits.length===(width===390?5:1))break;
                   }
                 }
-                if(width===412){assert.equal(names.size,200);assert.equal(count,20)}
-                await page.reload({waitUntil:'networkidle'});await click('album');await shot('album');
-                assert.equal(await page.locator('.got').count(),count*2);
-                console.log('PASSED',width,names.size,count,errors);assert.equal(errors.length,0);
-                await page.close()
+                if(width===412){assert.equal(hits.length,20);assert.equal(seen.size,200)}
+                await click('inbox');await page.locator('.newbie').first().waitFor();
+                assert.equal(await page.locator('.newbie').count(),hits.length);
+                const open=async i=>{await click(hits[i][0]);await page.locator('#first').waitFor();assert.equal(await page.locator('.bubble').count(),0)};
+                const send=async txt=>{await page.locator('#first').fill(txt);await page.locator('.send').tap();assert.equal(await page.locator('.bubble.mine').first().innerText(),txt)};
+                await open(0);await page.waitForTimeout(430);await shot('first');
+                await send('answer me <b>now</b>');await page.locator('.endNote').waitFor();
+                assert.equal(await page.locator('.mine b').count(),0);assert.ok((await page.locator('.endNote').innerText()).includes('blocked'));
+                await click('inbox');await click(hits[0][0]);await click('replay');
+                await send(map[hits[0][1]][1]);await page.locator('.endNote').waitFor();await shot('ignored');assert.ok((await page.locator('.endNote').innerText()).includes('Left on read'));
+                if(hits.length>1){
+                  await click('inbox');await open(1);await send('answer me');await click('inbox');
+                  await open(2);await click('line'+map[hits[2][1]][0]);await click('inbox');
+                  await page.locator('.state.reply').waitFor();await page.waitForTimeout(300);await shot('inbox');
+                  await page.reload({waitUntil:'networkidle'});await click('inbox');
+                  assert.equal(await page.locator('.state.ignored').count(),1);
+                  assert.equal(await page.locator('.state.blocked').count(),1);
+                  await click(hits[2][0]);
+                }else{await click('replay');await click('line'+map[hits[0][1]][0])}
+                await page.locator('[data-action=reply0]').waitFor();
+                await click('reply0');await page.locator('.attachment,.invitation').waitFor();
+                await click('inbox');await click(hits[hits.length>1?2:0][0]);
+                await click('reply1');await click('reveal');await page.locator('.result').waitFor();
+                await click('album');assert.equal(await page.locator('.got').count(),1);
+                console.log('PASSED',width,seen.size,hits.length,errors);assert.equal(errors.length,0);
+                await page.close();
               }
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1})
