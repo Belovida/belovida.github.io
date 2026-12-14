@@ -17,12 +17,12 @@ jobs:
             const browser=await chromium.launch({channel:'chrome',headless:true});
             try{
               for(const [width,height] of [[390,844],[360,640],[412,915],[1366,850]]){
-                const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<500,reducedMotion:'reduce'});
+                const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<500,reducedMotion:width===390?'no-preference':'reduce'});
                 const errors=[];
                 page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
                 page.on('response',r=>{if (r.status()>=400)errors.push(r.url())});
                 page.setDefaultTimeout(6500);
-                const resp=await page.goto('https://belovida.github.io/mismatch/',{waitUntil:'networkidle'});
+                const resp=await page.goto('https://belovida.github.io/mismatch/?build=2',{waitUntil:'networkidle'});
                 console.log('HTTP',resp.status(),width,await page.title());
                 assert.equal(resp.status(),200);
                 async function shot(name){
@@ -36,18 +36,30 @@ jobs:
                 }
                 const click=a=>page.locator('[data-action="'+a+'"]').tap();
                 await page.locator('.players').waitFor();
-                await shot('intro');
+                await page.waitForTimeout(1050);await shot('intro');
                 if(width===360)await click('player1');
                 await click('go');
                 await shot('deck');
                 const card=await page.locator('.top').boundingBox();
                 await page.mouse.move(card.x+card.width*.28,card.y+card.height*.52);
                 await page.mouse.down();await page.mouse.move(card.x+card.width*.85,card.y+card.height*.53,{steps:6});await page.mouse.up();
-                await click('reply0');await page.locator('.attachment').waitFor();await shot('chat');
-                await click('reply1');await click('reveal');await shot('result');
+                await page.locator('.matchArt').waitFor();await page.waitForTimeout(500);await shot('match');await click('reply0');await page.locator('.attachment').waitFor();await shot('chat');
+                await click('reply1');await click('reveal');await page.waitForTimeout(580);await shot('result');
                 await click('retry');await click('reply1');await click('reply0');await click('reveal');
                 await click('album');await shot('album');assert.equal(await page.locator('.got').count(),2);
                 await page.reload({waitUntil:'networkidle'});await click('album');assert.equal(await page.locator('.got').count(),2);
+                if(width===412){
+                  for(let i=2;i<12;i++){
+                    await click('collect'+i);
+                    await click('reply'+(1-i%2));
+                    await click('reply'+i%2);await click('reveal');
+                    await click('album');
+                    assert.equal(await page.locator('.got').count(),i+1);
+                  }
+                  await page.reload({waitUntil:'networkidle'});await click('album');
+                  assert.equal(await page.locator('.got').count(),12);
+                  console.log('All twelve saved');
+                }
                 console.log('PASSED',width,errors);assert.equal(errors.length,0);
                 await page.close();
               }
