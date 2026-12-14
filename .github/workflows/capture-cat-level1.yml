@@ -8,6 +8,10 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [Landscape, Portrait]
     steps:
       - name: Prepare Chrome
         run: |
@@ -15,7 +19,7 @@ jobs:
           npm install --ignore-scripts --no-fund --no-audit playwright-core@1.55.0 @ffmpeg-installer/linux-x64@4.1.0
           chmod +x node_modules/@ffmpeg-installer/linux-x64/ffmpeg
           echo "$PWD/node_modules/@ffmpeg-installer/linux-x64" >> "$GITHUB_PATH"
-      - name: Inspect first level
+      - name: Play Level 1 and verify video
         run: |
           cat > video.cjs <<'JS'
           const {chromium}=require('playwright-core');
@@ -36,14 +40,117 @@ jobs:
            page.on('pageerror',e=>{if(++errors<4)console.log('Game warning',e.message.slice(0,140))});
            const res=await page.goto(url,{waitUntil:'load',timeout:50000});
            console.log("Source",res.status(),await page.title());
-           await page.waitForTimeout(3000);
-           console.log('Menu', (await page.locator('body').innerText()).slice(0,400));
-           await page.evaluate(()=>[...document.querySelectorAll('button')].find(e=>/^Play\s*Level/i.test(e.innerText.trim()))?.click());
-           await page.waitForTimeout(2000);
-           console.log(await page.evaluate(()=>[document.body.innerText.slice(0,550),Object.keys(window.murMur||{}),Object.keys(window.Match3||{}),window.murMur?.state?.level,document.querySelector('#board')?.outerHTML.slice(0,450),Array.from(document.querySelectorAll('button')).filter(e=>e.offsetWidth&&e.innerText.length>0).slice(0,38).map(e=>[e.id,e.innerText.slice(0,35)])]));
-           await page.screenshot({path:"example.jpg"}); thumb("example.jpg",0);
+           if(!res.ok())throw Error("Source unavailable");
+           const c=await page.context().newCDPSession(page);
+           const out='PurrPurr-Level1-'+fmt+'.mp4';
+           const body=await res.body();
+           await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body}));
+           await page.clock.install({time:new Date('2026-12-14T14:00:00Z')});
+           await page.clock.pauseAt(new Date('2026-12-14T14:00:04Z'));
+           let count=0, attempts=0, wins=0, special=0, moves=0,best=0;
+           const N=570;
+           async function shot(){
+             const path='shots/'+String(count).padStart(4,'0')+'.jpg';
+             let pic=await c.send('Page.captureScreenshot',{format:'jpeg',quality:95,fromSurface:true,optimizeForSpeed:true});
+             fs.writeFileSync(path,Buffer.from(pic.data,'base64'));
+             count++;
+           }
+           for(let trial=0;trial<18&&count<N;trial++){
+             await page.evaluate(()=>localStorage.clear());
+             await page.goto(url,{waitUntil:'load',timeout:50000});
+             await page.clock.runFor(3300);
+             await page.evaluate(()=>[...document.querySelectorAll('button')].find(e=>/^Play\s*Level/i.test(e.innerText.trim()))?.click());
+             await page.clock.runFor(1600);
+             await page.evaluate(()=>document.getElementById('skipCoach')?.click());
+             await page.clock.runFor(700);
+             await page.waitForTimeout(1100);
+             const first=await page.evaluate(()=>{
+               const D=window.murMur,M=window.Match3;
+               if(!D||!M||D.state.level!==0||D.state.score||D.state.status!=='playing'||document.querySelector('dialog[open]'))throw Error(document.body.innerText.slice(0,380));
+               window.pickMove=()=>{
+                 const b=D.board;
+                 const scores=M.legalMoves(b).map(([a,z])=>{
+                   const t=M.copy(b);
+                   [t[a],t[z]]=[t[z],t[a]];
+                   let groups=M.groups(t).map(g=>g.cells.length),bonus=[b[a].special,b[z].special].filter(Boolean);
+                   const rank=bonus.length*130+groups.reduce((sum,l)=>sum+(l>=5?90:l===4?50:l),0)+Math.random();
+                   return {a,z,groups,bonus,rank};
+                 });
+                 return scores.sort((a,b)=>b.rank-a.rank)[0];
+               };
+               const starts=new WeakMap();
+               window.paintTime=()=>{
+                 const tick=performance.now();
+                 for(const anim of document.getAnimations()){
+                   if(!starts.has(anim)){starts.set(anim,tick-(anim.currentTime||0));anim.pause()}
+                   let elapsed=tick-starts.get(anim);
+                   const end=anim.effect?.getComputedTiming().endTime??Infinity;
+                   if(elapsed<end)anim.currentTime=elapsed;
+                   else if(anim.playState!=='finished')try{anim.finish()}catch{}
+                 }
+               };
+               return pickMove();
+             });
+             if(!first)continue;
+             if(first.rank<25&&trial<5)continue;
+             attempts++;
+             console.log("Take",attempts,first);
+             let next=6,last=0,sel=null,finish=null,pending=null;
+             for(let f=0;count<N;f++){
+               const ms=Math.round(1000*f/30);
+               if(ms>last)await page.clock.runFor(ms-last);
+               last=ms;
+               const [busy,state,score,left]=await page.evaluate(()=>{paintTime();let d=window.murMur;return [d.busy,d.state.status,d.state.score,d.state.moves]});
+               best=Math.max(best,score);
+               if(pending&&!busy){
+                 if(left>=pending.left&&score===pending.score)throw Error('Swap did not register: '+JSON.stringify(pending));
+                 console.log('Result',count,score,left,state);
+                 pending=null;
+               }
+               if(busy)next=Math.max(next,f+12);
+               else if(state!=='playing'){
+                 if(finish===null){console.log('END',count,state,score);wins++;finish=f;}
+                 if(f-finish>=20&&count>=450)break;
+                 if(f-finish>=18&&count<450)break;
+               }else if(f>=next){
+                 if(sel===null){
+                   const move=await page.evaluate(()=>pickMove());
+                   if(!move)throw Error('No move');
+                   console.log('Swap',count,move.a,move.z,JSON.stringify(move.bonus),JSON.stringify(move.groups));
+                   if(move.bonus.length)special++;
+                   await page.evaluate(i=>document.querySelector('#board [data-index="'+i+'"]').click(),move.a);
+                   sel=move.z;next=f+9;
+                 }else{
+                   pending={score,left,sel};moves++;
+                   await page.evaluate(i=>document.querySelector('#board [data-index="'+i+'"]').click(),sel);
+                   sel=null;next=f+37;
+                 }
+               }
+               await shot();
+             }
+             if(count>=450)break;
+           }
            await browser.close();
+           console.log('Capture',JSON.stringify({count,attempts,wins,special,moves,best,errors}));
+           if(count<450||best<1550||moves<2)throw Error('Insufficient action');
+           ff('-framerate','30','-i','shots/%04d.jpg','-vf','scale='+(wide?'1920:1080':'1080:1620')+':in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p,setsar=1','-an','-c:v','libx264','-crf','16','-maxrate','16M','-bufsize','20M','-preset','veryfast','-movflags','+faststart','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',out);
+           if(fs.statSync(out).size>50000000)throw Error("Size limit");
+           ff('-xerror','-i',out,'-f','null','-');
+           for(const n of [0,21,73,Math.floor(count*.65),count-1]){
+             ff('-ss',String(n/30),'-i',out,'-frames:v','1','-q:v','3','sample.jpg');
+             thumb('sample.jpg',n);
+           }
           }
           capture().catch(e=>{console.error(e);process.exit(1)});
           JS
-          node video.cjs
+          mkdir shots
+          node video.cjs ${{ matrix.layout }}
+          ffmpeg -hide_banner -i PurrPurr-Level1-*.mp4 2>&1 | grep -E 'Duration:|Stream #0:'
+      - name: Save preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: PurrPurr-Level1-${{ matrix.layout }}
+          path: PurrPurr-Level1-*.mp4
+          if-no-files-found: error
+          archive: false
+          retention-days: 90
